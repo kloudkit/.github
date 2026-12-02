@@ -52,6 +52,9 @@ def test_missing_file(shed):
     shed.execute("cat /nope", raises=True)
 ```
 
+A container that no longer exists still fails the test, even with `raises=True`, so a probe
+doesn't keep retrying it until its timeout.
+
 With `--shed-container-logs`, the container's logs are printed when a command fails the test.
 
 ### Check the Exit Code

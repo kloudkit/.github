@@ -17,7 +17,7 @@ Markers are imported from `kloudkit.testshed.docker.decorators` when you apply t
 | `shed_attach`            | function | `shed_attach(name_or_id)`: wraps a running container you manage.              |
 | `shed_default`           | session  | The shared container `shed` returns without markers.                          |
 | `shed_factory`           | function | Starts a shed container with the defaults merged in; behind `shed`.           |
-| `docker_sidecar`         | function | `docker_sidecar(image, **kwargs)`: starts a container from any image.         |
+| `docker_sidecar`         | function | `docker_sidecar(image, **kwargs)`: starts a container from any image or name. |
 | `docker_module_sidecar`  | module   | Same as `docker_sidecar`, removed after the module.                           |
 | `docker_session_sidecar` | session  | Same as `docker_sidecar`, removed after the session.                          |
 | `playwright_browser`     | session  | A Playwright `Browser` connected to Chromium in a container, with clipboard permissions. |
@@ -27,9 +27,9 @@ Markers are imported from `kloudkit.testshed.docker.decorators` when you apply t
 | Fixture                   | Scope    | Returns                                                                     |
 | ------------------------- | -------- | --------------------------------------------------------------------------- |
 | `shed_container_defaults` | session  | `{}`; override it to set defaults for every `shed` container.               |
-| `shed_tag`                | session  | The image used, as `image:tag` or `image@sha256:…`.                         |
-| `shed_state`              | session  | The session's resolved settings: image, tag, network, labels and paths.     |
-| `test_root`               | session  | The tests directory, as an absolute path *(`--shed-tests-dir`)*.            |
+| `shed_image`              | session  | The shed image, as given to `--shed-image`.                                 |
+| `shed_images`             | session  | Every image by name, `shed` included, as `{name: reference}`.               |
+| `shed_state`              | session  | The session's resolved settings: image, images, network, labels and paths.  |
 | `project_root`            | session  | The source directory, as an absolute path *(`--shed-src-dir`)*.             |
 | `downloader`              | function | `downloader(url, output)`: downloads into `tmp_path`, returns the `Path`.   |
 

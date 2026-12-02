@@ -39,7 +39,7 @@ Turn it on, with your image, in your pytest config:
 ```toml
 # pyproject.toml
 [tool.pytest.ini_options]
-addopts = "--shed --shed-image=ghcr.io/acme/app --shed-tag=tests"
+addopts = "--shed --shed-image=ghcr.io/acme/app:tests"
 ```
 
 ## Write a Test
