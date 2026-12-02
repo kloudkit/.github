@@ -43,8 +43,9 @@ Use `build` while you change the image, and `never` in CI after a separate build
 
 ## Building
 
-Builds run `docker build` with `--pull`, so base images are always fresh, and tag the result
-as the shed image:
+Builds run `docker build` with `--pull` and without provenance attestations, so base images
+are always fresh and a pushed image is a single manifest; the result is tagged as the shed
+image:
 
 ```sh
 pytest --shed --shed-image=my-test-image:tests --shed-pull-policy=build
