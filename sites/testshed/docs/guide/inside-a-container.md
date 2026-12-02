@@ -86,6 +86,7 @@ still fails the test.
 def test_files(shed):
   assert shed.fs.exists("/etc/hostname")
   assert "hostname" in shed.fs.ls("/etc")          # hidden=True includes dotfiles
+  assert shed.fs.ls("/opt/ext/xml-*/server")       # globs expand
 
   assert "root" in shed.fs("/etc/passwd")          # same as shed.fs.text(...)
   raw = shed.fs.bytes("/etc/hostname")
@@ -103,6 +104,10 @@ def test_files(shed):
 
 Files are copied out of the container, so reading works even when the path isn't readable
 by the container's default user.
+
+`exists`, `writable`, `ls`, `mode`, `owner` and `group` run a command in the container. A
+glob in their path (`*`, `?`, `[0-9]`) expands there, while spaces, `$` and `'` stay quoted.
+The file readers (`fs()`, `text`, `bytes`, `json`, `yaml`, `toml`) take one exact path.
 `writable` asks as the command's user, or the `user=` you pass.
 
 ## Inspect Processes With `proc`
