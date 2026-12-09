@@ -130,8 +130,9 @@ class FileProbe(Probe):
 ```
 
 TestShed adds the timeout to the message *(`within 30.0s`)*.
-Inside `check`, run commands with `check=False` and raise when the `Result` isn't `ok`: a
-plain `execute` fails the test on the first failed attempt instead of retrying.
+Inside `check`, run commands with `check=False` and raise when the `Result` isn't `ok`
+*(`raise RuntimeError(result.failure)`)*: a plain `execute` fails the test on the first failed
+attempt instead of retrying.
 
 ## When a Probe Times Out
 

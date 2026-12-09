@@ -67,7 +67,8 @@ def test_exit_code(shed):
 
 `Result` holds `exit_code`, `ok`, `stdout` and `stderr`, each stream without its trailing
 newline, and keeps `stderr` when the command succeeds too.
-`output` joins `stdout` and `stderr` with a newline.
+`output` joins `stdout` and `stderr` with a newline, and `failure` is the error a failed command
+reports, as the failed test would show it.
 A missing container still fails the test.
 
 ## Read Files With `fs`
