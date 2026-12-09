@@ -103,6 +103,18 @@ pid = shed.wait(lambda: shed.proc.pids("dockerd"), timeout=30)
 ```
 
 On timeout, the test fails with the last attempt in its message.
+Pass `message=` to say what didn't happen, so a test with several waits shows which one
+timed out:
+
+```python
+shed.wait(lambda: shed.fs.exists("/tmp/done"), message="The job never finished")
+```
+
+```text
+The job never finished within 30.0s
+Last attempt: False
+```
+
 A container started without a probe *(or attached with `shed_attach`)* needs a probe or a
 function passed in.
 
