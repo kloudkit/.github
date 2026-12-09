@@ -10,33 +10,32 @@ If the container isn't ready in time, the test fails with what the probe waited 
 
 ## At a Glance
 
-- Probes are imported from `kloudkit.testshed.docker`.
+- Probes are imported from `kloudkit.testshed`.
 - Probes run inside the container: `HttpProbe` needs `curl` in the image, or another command.
 
 ## Built-In Probes
 
 ```python
-from kloudkit.testshed.docker import HttpProbe, LogProbe, ShellProbe
+from kloudkit.testshed import HttpProbe, LogProbe, ShellProbe
 
 # An HTTP endpoint answers.
-HttpProbe(port=3000, endpoint="/health", timeout=30.0)
+HttpProbe("localhost:3000/health", timeout=30.0)
 
 # A regex matches the container's output.
-LogProbe(pattern=r"ready to accept connections", timeout=30.0)
+LogProbe(r"ready to accept connections", timeout=30.0)
 
 # A command exits 0.
-ShellProbe(command="pg_isready -U postgres", timeout=30.0)
+ShellProbe("pg_isready -U postgres", timeout=30.0)
 ```
 
-- **`HttpProbe`:** runs `curl http://localhost:<port><endpoint>` inside the container.
+- **`HttpProbe`:** runs `curl <url>` inside the container.
   Any HTTP status counts; use `command="curl -f"` to require a success status.
-  Set `command` to use another client *(`command="wget -qO-"`)*, or `host` for another address
-  *(with its scheme, `http://localhost` by default)*.
-- **`LogProbe`:** searches the container's logs for `pattern`.
-- **`ShellProbe`:** runs `command` *(a string or a list)* through the container's shell, like
-  `execute`.
+  Set `command` to use another client *(`HttpProbe("http://127.0.0.1", command="wget -qO-")`)*.
+- **`LogProbe`:** searches the container's logs for its pattern.
+- **`ShellProbe`:** runs its command *(a string or a list)* through the container's shell,
+  like `execute`.
 
-Each probe retries every 100 ms, for up to `timeout` seconds *(30 by default)*.
+Each probe retries every 100 ms, for up to `timeout` seconds *(keyword-only, 30 by default)*.
 An attempt that hangs runs past `timeout`, so bound a command that can hang *(`curl -m 5`)*.
 
 ## Use a Probe
@@ -44,10 +43,9 @@ An attempt that hangs runs past `timeout`, so bound a command that can hang *(`c
 Pass a probe wherever a container starts:
 
 ```python
-from kloudkit.testshed.docker import HttpProbe, ShellProbe
-from kloudkit.testshed.docker.decorators import shed_config
+from kloudkit.testshed import HttpProbe, ShellProbe, shed_config
 
-@shed_config(probe=HttpProbe(port=8080, endpoint="/healthz"))
+@shed_config(probe=HttpProbe("localhost:8080/healthz"))
 def test_app(shed):
   ...
 
@@ -56,7 +54,7 @@ def test_db(docker_sidecar):
   docker_sidecar(
     "postgres:16",
     envs={"POSTGRES_PASSWORD": "x"},
-    probe=ShellProbe(command="pg_isready -U postgres"),
+    probe=ShellProbe("pg_isready -U postgres"),
   )
 ```
 
@@ -65,14 +63,8 @@ For every `shed` container, set `probe` in `shed_container_defaults` *(see
 
 ## Override the Default Probe
 
-A probe passed to a test combines with the default one:
-
-- **Same type:** the fields you set replace the default's.
-  Fields you leave out keep the default's value when they default to nothing *(`port`,
-  `endpoint`)*; `timeout`, `host` and `command` come from the new probe either way.
-  `HttpProbe(endpoint="/ready")` keeps the default's port, with a 30-second timeout.
-- **Another type:** it replaces the default.
-- **`probe=None`:** no probe for this container.
+A probe passed to a test replaces the default one entirely: nothing carries over from it.
+`probe=None` starts the container with no probe.
 
 To wait longer without restating the probe, pass only `timeout`:
 
@@ -85,10 +77,11 @@ def test_slow_boot(shed):
 ## Wait Mid-Test
 
 `wait()` runs the container's own probe again, with the same retries, timeout and early
-failure when the container exits. `probe=` and `timeout=` override it as in `@shed_config`:
+failure when the container exits. Pass another probe to wait for it instead; it uses its own
+`timeout` unless you pass `timeout=`:
 
 ```python
-from kloudkit.testshed.docker import LogProbe, ShellProbe
+from kloudkit.testshed import LogProbe, ShellProbe
 
 def test_restart(shed):
   shed.execute("service app restart")
@@ -97,13 +90,21 @@ def test_restart(shed):
   shed.wait(timeout=90)                                  # own probe, longer
 
   shed.execute("app reindex &")
-  shed.wait(probe=ShellProbe(command="test -e /tmp/indexed"), timeout=60)
-  shed.wait(probe=LogProbe(pattern=r"reindex done"))
+  shed.wait(ShellProbe("test -e /tmp/indexed"), timeout=60)
+  shed.wait(LogProbe(r"reindex done"))
 ```
 
-They combine with the container's probe exactly as they do at startup
-*(see [Override the Default Probe](#override-the-default-probe))*.
-A container started without a probe *(or attached with `shed_attach`)* needs one passed in.
+`wait` also takes any function with no arguments, and retries it until it returns something
+truthy, which `wait` returns; an exception counts as not ready yet.
+It waits 30 seconds unless you pass `timeout=`:
+
+```python
+pid = shed.wait(lambda: shed.proc.pids("dockerd"), timeout=30)
+```
+
+On timeout, the test fails with the last attempt in its message.
+A container started without a probe *(or attached with `shed_attach`)* needs a probe or a
+function passed in.
 
 ## Write Your Own
 
@@ -113,7 +114,7 @@ Subclass `Probe` with a `check` that raises until the container is ready, and a
 ```python
 from dataclasses import dataclass
 
-from kloudkit.testshed.docker import Probe
+from kloudkit.testshed import Probe
 
 @dataclass(slots=True)
 class FileProbe(Probe):
@@ -125,19 +126,21 @@ class FileProbe(Probe):
 
   @property
   def failure_message(self):
-    return f"{self.path} did not appear within {self.timeout}s"
+    return f"{self.path} did not appear"
 ```
 
-Run commands in `check` with `raises=True`: without it, the first failed attempt fails the
-test instead of retrying.
+TestShed adds the timeout to the message *(`within 30.0s`)*.
+Inside `check`, run commands with `check=False` and raise when the `Result` isn't `ok`
+*(`raise RuntimeError(result.failure)`)*: a plain `execute` fails the test on the first failed
+attempt instead of retrying.
 
 ## When a Probe Times Out
 
 The test fails with what the probe waited for and the error of its last attempt:
 
 ```text
-URL [http://localhost:3000/health] was not reachable within 30.0s
-Last attempt: /bin/sh: 1: curl: not found
+URL [localhost:3000/health] was not reachable within 30.0s
+Last attempt: sh: 1: curl: not found
 ```
 
 Run with `--shed-container-logs` to see the container's logs as well.
@@ -146,7 +149,7 @@ If the container exits before the probe passes, the test fails at once instead o
 out the timeout, with the exit code and the last 20 lines of the container's logs:
 
 ```text
-Container exited with code 1 before it was ready: URL [http://localhost:3000/health] was not reachable within 30.0s
+Container exited with code 1 while waiting: URL [localhost:3000/health] was not reachable
 --- last 20 lines of its logs ---
 Error: listen EADDRINUSE: address already in use :::3000
 ```

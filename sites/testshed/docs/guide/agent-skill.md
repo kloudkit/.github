@@ -45,8 +45,8 @@ It then:
 - **Picks the fixture:** the shared `shed` for checks, a marker when the test changes the
   container, `shed_deferred` and sidecars for dependencies.
 - **Waits with probes:** no `sleep`, and a `LogProbe` before asserting on a later log line.
-- **Avoids the traps:** default `envs` dropped by markers, read-only mounts, unquoted list
-  commands, `detach=False` raising instead of failing.
+- **Avoids the traps:** default `envs` dropped by markers, read-only mounts, sidecars whose
+  command exits, process names cut at 15 characters.
 - **Runs what it writes:** and says so when Docker isn't reachable, instead of reporting a pass.
 
 The skill's detail pages load only when the agent needs them, so it stays cheap to keep

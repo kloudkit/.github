@@ -13,7 +13,7 @@ Tests that don't change anything share one container; markers give a test its ow
 ## At a Glance
 
 - TestShed enabled with `--shed` and an image *(see [Getting Started](./getting-started))*.
-- Markers are imported from `kloudkit.testshed.docker.decorators`.
+- Markers are imported from `kloudkit.testshed`.
 
 ## Shared and Dedicated Containers
 
@@ -25,7 +25,7 @@ Use `@shed_mutable()` for a test that changes the container *(writes files, inst
 packages)* but needs no other setting:
 
 ```python
-from kloudkit.testshed.docker.decorators import shed_mutable
+from kloudkit.testshed import shed_mutable
 
 @shed_mutable()
 def test_install_package(shed):
@@ -44,7 +44,7 @@ def test_install_package(shed):
 | `@shed_mutable()`         | Give the test its own container, without other settings.                   |
 
 ```python
-from kloudkit.testshed.docker.decorators import shed_config, shed_env
+from kloudkit.testshed import shed_config, shed_env
 
 @shed_config(publish=[(8080, 80)])
 @shed_env(MY_ENV_VAR="hello")
@@ -55,9 +55,9 @@ def test_configured_app(shed):
 `@shed_config` arguments go to the container's `run` call, so anything `docker run` takes
 works there *(`publish`, `command`, `entrypoint`, `user`, `networks`, …)*.
 
-Markers work on a class or a module too *(`pytestmark`)*.
-The one closest to the test wins: a marker on a test replaces the same marker on its class.
-Each marker applies once per test, so two `@shed_env` on one test keep only one.
+Markers work on a class or a module too *(`pytestmark`)*, and combine with the test's own.
+`envs` merge, the nearest level winning for the same key, and `volumes` add up; for every
+other setting, the nearest level wins.
 
 ### Volumes
 
@@ -66,8 +66,7 @@ A relative source resolves against the stubs directory *(`tests/stubs`, or
 `--shed-stubs-dir`)*:
 
 ```python
-from kloudkit.testshed.docker import InlineVolume, RemoteVolume
-from kloudkit.testshed.docker.decorators import shed_volumes
+from kloudkit.testshed import InlineVolume, RemoteVolume, shed_volumes
 
 @shed_volumes(
   ("nginx.conf", "/etc/nginx/nginx.conf"),
@@ -83,6 +82,7 @@ def test_with_files(shed):
   and mounts the result.
   It also takes `method`, `allow_redirects`, `raise_for_status` and `request_options`
   *(passed to `requests`)*.
+  The download times out after 60 seconds; `request_options={"timeout": …}` changes that.
 
 ## Suite-Wide Defaults
 
@@ -92,23 +92,22 @@ starts with:
 ```python
 import pytest
 
-from kloudkit.testshed.docker import Container, HttpProbe
-
-class AppContainer(Container):
-  DEFAULT_USER = "app"
+from kloudkit.testshed import HttpProbe
 
 @pytest.fixture(scope="session")
 def shed_container_defaults():
   return {
-    "container_class": AppContainer,
-    "probe": HttpProbe(port=3000, endpoint="/health"),
+    "exec": {"user": "app", "shell": "bash"},
+    "probe": HttpProbe("localhost:3000/health"),
   }
 ```
 
 Markers are applied on top of the defaults, key by key.
 `envs` and `volumes` are the exception: a dedicated container takes them from its markers
 alone, so default `envs` and `volumes` reach only the shared container.
-`container_class` picks the class every container is wrapped in *(see
+`exec` sets the user and shell every command runs with *(see
+[Inside a Container](./inside-a-container#run-commands-with-execute))*.
+`container_class` adds your own methods to every container *(see
 [Inside a Container](./inside-a-container#custom-container-classes))*.
 
 ## Start on Demand With `shed_deferred`
@@ -117,7 +116,7 @@ alone, so default `envs` and `volumes` reach only the shared container.
 to happen first, or for several containers in one test:
 
 ```python
-from kloudkit.testshed.docker.decorators import shed_env
+from kloudkit.testshed import shed_env
 
 @shed_env(APP_PORT="3000")
 def test_deferred(shed_deferred):
@@ -156,6 +155,7 @@ The container joins the session's network for the test, so `shed` containers rea
 name, and leaves it when the test ends.
 TestShed never stops or removes it.
 It must already be running, and can't be used with `--shed-skip-bootstrap`.
+It's always a plain `Container`: the `exec` and `container_class` defaults don't apply.
 
 ## Other Images With `docker_sidecar`
 
@@ -171,7 +171,9 @@ def test_with_nginx(docker_sidecar):
 It takes the same arguments as `@shed_config`, and ignores `shed_container_defaults`.
 The container is removed when the test ends; `docker_module_sidecar` and
 `docker_session_sidecar` keep it for the module or the session.
-With `detach=False`, the container runs to completion and the call returns its output.
+With `detach=False`, the container runs to completion and the call returns its output, as
+`execute` does: a non-zero exit fails the test, and `check=False` returns a `Result` instead
+*(see [Inside a Container](./inside-a-container#check-the-exit-code))*.
 
 ## Next Steps
 
