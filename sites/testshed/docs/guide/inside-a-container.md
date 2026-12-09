@@ -15,7 +15,7 @@ same helpers: `execute` runs commands, `fs` reads files and `proc` inspects proc
 
 ## Run Commands With `execute`
 
-`execute` runs a command through the container's shell *(`/bin/sh -c`)* and returns its
+`execute` runs a command through the container's shell *(`sh` by default)* and returns its
 output, without the trailing newline:
 
 ```python
@@ -24,61 +24,51 @@ def test_commands(shed):
   assert shed.execute(["echo", "hello"]) == "hello"
 
   # A specific shell.
-  shed.execute.bash("set -o pipefail; cat /etc/os-release | head -1")
-  shed.execute.sh(["echo", "portable"])
-  shed.execute.zsh("print -r -- $ZSH_VERSION")
+  shed.execute("set -o pipefail; cat /etc/os-release | head -1", shell="bash")
+  shed.execute("print -r -- $ZSH_VERSION", shell="zsh -li")
 
   # Another user.
   assert shed.execute("whoami", user="nobody") == "nobody"
 ```
 
-A list is joined with spaces, unquoted, before it reaches the shell.
-`login_shell=True` runs it in a login shell, and other keyword arguments *(`envs`, `workdir`,
-…)* go to python-on-whales' `execute`.
+A list is quoted for you *(`shlex.join`)*; a string reaches the shell as written.
+`shell` is a command that may carry flags: `"zsh -li"` runs a login, interactive zsh.
+Without `user` or `shell`, a command runs with the `exec` defaults *(see
+[Containers](./containers#suite-wide-defaults))*, else as the image's user in `sh`;
+`user=None` runs it as the image's own user.
+`envs`, `workdir` and `detach` go to `docker exec`.
 
 ### When a Command Fails
 
 A command that exits non-zero fails the test with the command's error output, without a
 Python traceback.
-Pass `raises=True` to get a `DockerException` instead, to assert on it or recover:
-
-```python
-import pytest
-
-from kloudkit.testshed.docker import DockerException
-
-def test_missing_file(shed):
-  with pytest.raises(DockerException):
-    shed.execute("cat /nope", raises=True)
-```
-
-A container that no longer exists still fails the test, even with `raises=True`, so a probe
-doesn't keep retrying it until its timeout.
+To expect a failure, pass `check=False` and assert on the `Result`
+*(see [Check the Exit Code](#check-the-exit-code))*.
 
 With `--shed-container-logs`, the container's logs are printed when a command fails the test.
 
 ### Check the Exit Code
 
-Pass `check=False` to get a `Result` instead of failing the test.
-It works the same with `execute.bash`, `execute.sh` and `execute.zsh`:
+Pass `check=False` to get a `Result` instead of failing the test:
 
 ```python
 def test_exit_code(shed):
   result = shed.execute("grep -q nope /etc/hostname", check=False)
 
-  assert result.exit_code == 1
   assert not result.ok
+  assert result.exit_code == 1
 
-  result = shed.execute.bash("echo out; echo warn >&2", check=False)
+  result = shed.execute("echo out; echo warn >&2", check=False)
 
+  assert result.exit_code == 0
   assert result.stdout == "out"
   assert result.stderr == "warn"
 ```
 
 `Result` holds `exit_code`, `ok`, `stdout` and `stderr`, each stream without its trailing
 newline, and keeps `stderr` when the command succeeds too.
-With `check=False`, only `user`, `workdir` and `envs` are passed on, and a missing container
-still fails the test.
+`output` joins `stdout` and `stderr` with a newline.
+A missing container still fails the test.
 
 ## Read Files With `fs`
 
@@ -120,14 +110,16 @@ def test_processes(shed):
   assert "nginx" in shed.proc.cmdline("nginx")     # command line of the first match
   assert shed.proc.pids("sleep infinity", full=True)    # match the command line
   assert shed.proc.environ()["PATH"]               # environment of PID 1
+  assert shed.proc.environ("node", full=True)      # environment of the first match
 ```
 
 Names match the process name exactly.
 The kernel cuts process names at 15 characters, so look up a long name by its first 15.
-`full=True` on `pids`, `running` and `cmdline` matches the command line instead, its
-arguments joined with spaces, as `pgrep -f` does.
+`full=True` on `pids`, `running`, `cmdline` and `environ` matches the command line instead,
+its arguments joined with spaces, as `pgrep -f` does.
 PIDs come lowest first.
-`cmdline` raises `LookupError` when nothing matches, and `environ` takes another PID.
+`cmdline` and `environ` take a PID or a name, and raise `LookupError` when no process
+matches the name.
 
 ## The Container Itself
 
@@ -137,29 +129,31 @@ PIDs come lowest first.
   *(`None` when unset)*.
   Unlike `proc.environ()`, which reads PID 1, it includes what the shell's profile or
   activation exports.
+- **`http_status(url, *curl_args, timeout=10)`:** runs `curl` inside the container and
+  returns the HTTP status, `0` when nothing answered; `timeout` is curl's `--max-time`
+  *(`shed.http_status("https://app.test", "-k", "-H", "Host: app.test")`)*.
 - **`wrapped`:** the underlying python-on-whales container, with its exact type.
 - **`name`, `id`, `logs()`, …:** anything else is passed to the underlying
   [python-on-whales](https://gabrieldemarmiesse.github.io/python-on-whales/) container.
 
 ## Custom Container Classes
 
-Subclass `Container` to change how commands run, and set it as `container_class` *(per call,
-or in `shed_container_defaults`)*:
+Subclass `Container` to add your own methods, and set it as `container_class` *(per call, or
+in `shed_container_defaults`)*:
 
 ```python
-from kloudkit.testshed.docker import Container
+from kloudkit.testshed import Container
 
 class AppContainer(Container):
-  DEFAULT_USER = "app"          # user= for every command
-  DEFAULT_SHELL = "/bin/bash"   # shell for execute(...)
-  LOGIN_SHELL = True            # run commands in a login shell
-  ZSH_PATH = "/bin/zsh"         # where execute.zsh finds zsh
+  def version(self):
+    return self.execute(["app", "--version"])
 ```
 
-`BASH_PATH` *(`/bin/bash`)*, `SH_PATH` *(`/bin/sh`)* and `ZSH_PATH` *(`/usr/bin/zsh`)* are the
-shells `execute.bash`, `execute.sh` and `execute.zsh` use.
+The user and shell commands run with are set in the `exec` defaults, not on the class
+*(see [Containers](./containers#suite-wide-defaults))*.
 
 ## Next Steps
 
 - [Readiness Probes](./readiness-probes): make sure the container is ready before you use it.
-- [Containers](./containers#suite-wide-defaults): set a container class for the whole suite.
+- [Containers](./containers#suite-wide-defaults): set the `exec` defaults and a container
+  class for the whole suite.

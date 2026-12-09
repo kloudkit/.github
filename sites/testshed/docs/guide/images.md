@@ -145,7 +145,7 @@ def test_migrations(shed): ...
 
 
 def test_cache(docker_sidecar):
-  docker_sidecar("cache", probe=LogProbe(pattern="Ready to accept connections"))
+  docker_sidecar("cache", probe=LogProbe("Ready to accept connections"))
 ```
 
 An `image` from `shed_container_defaults` or `@shed_config` keeps the other defaults, such as
@@ -169,7 +169,8 @@ their own, since they run no tests.
 `--no-shed` goes further, for a run that doesn't use TestShed at all *(`pytest --no-shed
 tests/unit`)*: it turns off a `--shed` set in `addopts`, so nothing is validated, no fixture is
 registered and Docker isn't even imported.
-Without `--shed`, an installed TestShed adds only its command-line options.
+Without `--shed`, an installed TestShed adds only its command-line options and the `shed`
+marker, so tests that carry TestShed markers still collect under `--strict-markers`.
 
 ## Next Steps
 

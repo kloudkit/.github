@@ -4,9 +4,9 @@ description: "Every fixture and marker TestShed registers, with its scope and wh
 
 # Fixtures and Markers
 
-TestShed registers these fixtures and markers whenever `--shed` is set, with no import or
-`conftest.py` needed.
-Markers are imported from `kloudkit.testshed.docker.decorators` when you apply them.
+TestShed registers these fixtures whenever `--shed` is set, with no import or `conftest.py`
+needed.
+Markers are imported from `kloudkit.testshed` when you apply them.
 
 ## Containers
 
@@ -14,7 +14,7 @@ Markers are imported from `kloudkit.testshed.docker.decorators` when you apply t
 | ------------------------ | -------- | ----------------------------------------------------------------------------- |
 | `shed`                   | function | The shared container, or a dedicated one when the test has markers.           |
 | `shed_deferred`          | function | `shed_deferred(envs=…, volumes=…, **kwargs)`: starts a container when called. |
-| `shed_attach`            | function | `shed_attach(name_or_id)`: wraps a running container you manage.              |
+| `shed_attach`            | function | `shed_attach(name_or_id)`: wraps a running container you manage in a plain `Container`. |
 | `shed_default`           | session  | The shared container `shed` returns without markers.                          |
 | `shed_factory`           | function | Starts a shed container with the defaults merged in; behind `shed`.           |
 | `docker_sidecar`         | function | `docker_sidecar(image, **kwargs)`: starts a container from any image or name. |
@@ -35,6 +35,7 @@ Markers are imported from `kloudkit.testshed.docker.decorators` when you apply t
 
 `downloader` also takes `method`, `allow_redirects`, `raise_for_status` and
 `request_options` *(passed to `requests`)*.
+It times out after 60 seconds; `request_options={"timeout": …}` changes that.
 
 ## Container Arguments
 
@@ -48,7 +49,10 @@ Markers are imported from `kloudkit.testshed.docker.decorators` when you apply t
 | `container_class` | The `Container` subclass to wrap the container in.                         |
 | `volumes`         | `(source, dest)` tuples or volume objects, mounted read-only.              |
 | `networks`        | Networks to join instead of the session's network.                         |
-| `detach`          | `False` runs the container to completion and returns its output *(sidecars only)*. |
+| `detach`          | `False` runs the container to completion and returns its output; a non-zero exit fails the test *(`shed_deferred`, `shed_factory` and sidecars)*. |
+| `check`           | With `detach=False`, `False` returns a `Result` instead of failing the test. |
+
+`shed_container_defaults` also takes `exec`, the `user` and `shell` every command runs with.
 
 ## Markers
 
@@ -58,3 +62,9 @@ Markers are imported from `kloudkit.testshed.docker.decorators` when you apply t
 | `@shed_volumes(*mounts)` | Mount `(source, dest)` tuples or volume objects, read-only.       |
 | `@shed_config(**kwargs)` | Pass container arguments *(see above)*.                           |
 | `@shed_mutable()`        | Give the test its own container, without other settings.          |
+
+They all set one pytest marker, `shed`, registered on every run, so `--no-shed` works with
+`--strict-markers`.
+Markers on a module *(`pytestmark`)*, a class and the test combine: `envs` merge, the nearest
+level winning for the same key, `volumes` add up, and every other setting comes from the
+nearest level.
