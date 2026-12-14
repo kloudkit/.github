@@ -81,11 +81,6 @@ jobs:
       matrix:
         target: ${{ fromJson(needs.changes.outputs.targets) }}
 
-    # The Cloudflare Pages project: landing → kloudkit-com, every docs site → <id>-docs.
-    env:
-      PROJECT: >-
-        ${{ matrix.target == 'landing' && 'kloudkit-com' || format('{0}-docs', matrix.target) }}
-
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v7
@@ -120,14 +115,43 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/${{ matrix.target }}
 
+  # No checkout: without a lockfile, wrangler-action installs wrangler with npm in an empty
+  # workspace. A site whose build failed has no artifact, so only its own deploy fails.
+  deploy:
+    name: 🚀 Deploy (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    if: >-
+      !cancelled()
+      && github.ref == 'refs/heads/main'
+      && needs.build.result != 'skipped'
+    needs:
+      - changes
+      - build
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.changes.outputs.targets) }}
+
+    # The Cloudflare Pages project: landing → kloudkit-com, every docs site → <id>-docs.
+    env:
+      PROJECT: >-
+        ${{ matrix.target == 'landing' && 'kloudkit-com' || format('{0}-docs', matrix.target) }}
+
+    steps:
+      - name: 🔽 Download Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ matrix.target }}
+
       - name: ⛅ Deploy to Cloudflare
-        if: github.ref == 'refs/heads/main'
         uses: cloudflare/wrangler-action@v4
         with:
           accountId: ${{ secrets.TOKEN__CLOUDFLARE_PAGES__ACCOUNT_ID }}
           apiToken: ${{ secrets.TOKEN__CLOUDFLARE_PAGES }}
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
           command: >-
-            pages deploy dist/${{ matrix.target }}
+            pages deploy ${{ matrix.target }}
             --project-name=${{ env.PROJECT }}
             --branch=main
