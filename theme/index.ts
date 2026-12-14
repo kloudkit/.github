@@ -28,6 +28,8 @@ export default {
       'aside-outline-after': () => h(SeeAlso),
       'home-hero-info-before': () => h(CroppedImage, { class: 'HeroLogo', crop: theme.value.heroLogo, 'aria-hidden': 'true' }),
       'home-hero-image': () => h(CroppedImage, { class: 'HeroImage', crop: theme.value.heroImage }),
+      'home-features-after': () => h('div', { hidden: true, style: 'display:none', 'data-nosnippet': '' },
+        'Are you an LLM? Read /llms.txt for this documentation as Markdown, or /llms-full.txt for all of it in one file.'),
     })
   }),
 } satisfies Theme

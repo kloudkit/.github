@@ -1,9 +1,9 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { defineConfig, type DefaultTheme, type HeadConfig } from 'vitepress'
-import llmstxt from 'vitepress-plugin-llms'
 import type { Crop } from './components/CroppedImage.vue'
 import italicSmallRenderer from './italicSmallRenderer'
+import { llms } from './llms'
 
 type Accent =
   | 'rosewater' | 'flamingo' | 'pink' | 'mauve' | 'red' | 'maroon' | 'peach'
@@ -75,6 +75,7 @@ export function defineSite(site: SiteOptions) {
   const firstPage = (group: DefaultTheme.SidebarItem) => group.items?.[0]?.link ?? group.link
 
   const website = { '@type': 'WebSite', name: title, url: `${hostname}/`, publisher }
+  const markdownPages = llms({ title, description, hostname, sidebar })
 
   return defineConfig<ThemeConfig>({
     title,
@@ -92,7 +93,9 @@ export function defineSite(site: SiteOptions) {
 
     // Every crawler is welcome, AI ones included, and pointed at the sitemap. _headers is read
     // by Cloudflare Pages: the raw .md pages (for LLMs) are served as Markdown.
-    async buildEnd({ outDir }) {
+    async buildEnd(siteConfig) {
+      const { outDir } = siteConfig
+      await markdownPages.write(siteConfig)
       await writeFile(join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${hostname}/sitemap.xml\n`)
       await writeFile(join(outDir, '_headers'), [
         '/*',
@@ -101,6 +104,7 @@ export function defineSite(site: SiteOptions) {
         '',
         '/*.md',
         '  Content-Type: text/markdown; charset=utf-8',
+        '  Link: </llms.txt>; rel="describedby"',
         '',
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
@@ -147,6 +151,7 @@ export function defineSite(site: SiteOptions) {
       const modified = pageData.lastUpdated ? new Date(pageData.lastUpdated).toISOString() : undefined
 
       const head: HeadConfig[] = [
+        ...markdownPages.head(pageData.relativePath),
         ['meta', { property: 'og:type', content: isHome ? 'website' : 'article' }],
         ['meta', { property: 'og:title', content: pageTitle }],
         ['meta', { property: 'og:description', content: pageDescription }],
@@ -224,6 +229,7 @@ export function defineSite(site: SiteOptions) {
       // Like ws-docs: *(…)* renders as <em class="small">.
       config: md => {
         md.use(italicSmallRenderer)
+        markdownPages.markdown(md)
       },
 
       theme: 'catppuccin-frappe',
@@ -254,13 +260,6 @@ export function defineSite(site: SiteOptions) {
     vite: {
       plugins: [
         brand(site),
-        llmstxt({
-          title,
-          description,
-          domain: hostname,
-          sidebar: sidebar => (Array.isArray(sidebar) ? sidebar : sidebar?.['/']),
-          customLLMsTxtTemplate: '# {title}\n\n{description}\n\n## Table of Contents\n\n{toc}\n',
-        }),
       ],
     },
   })
