@@ -92,23 +92,26 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: 🟠 Setup pnpm
+        uses: pnpm/action-setup@v6
+
       - name: 🔵 Setup NodeJS
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
       - name: ⏬ Install Dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: 👷‍♂️ Build
         env:
           TARGET: ${{ matrix.target }}
         run: |
           if [ "$TARGET" = landing ]; then
-            npm run build:landing
+            pnpm run build:landing
           else
-            npx vitepress build "sites/$TARGET"
+            pnpm exec vitepress build "sites/$TARGET"
           fi
 
       - name: 🔼 Upload Artifact

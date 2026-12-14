@@ -16,10 +16,10 @@ const sites = (existsSync('sites') ? readdirSync('sites', { withFileTypes: true 
 const all = ['landing', ...sites]
 
 // Files that every docs site is built from.
-const shared = [/^theme\//, /^package(-lock)?\.json$/, /^\.github\/workflows\//]
+const shared = [/^theme\//, /^package\.json$/, /^pnpm-(lock|workspace)\.yaml$/, /^\.github\/workflows\//]
 
 // Files the landing page is built from, besides landing/ itself.
-const landing = [/^landing\//, /^brand\//, /^theme\/tokens\.css$/, /^scripts\/build-landing\.mjs$/, /^package(-lock)?\.json$/]
+const landing = [/^landing\//, /^brand\//, /^theme\/tokens\.css$/, /^scripts\/build-landing\.mjs$/, /^package\.json$/, /^pnpm-(lock|workspace)\.yaml$/]
 
 function changedFiles() {
   if (!base || /^0+$/.test(base)) return null

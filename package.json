@@ -2,20 +2,21 @@
   "name": "kloudkit.com",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "build:landing": "node scripts/build-landing.mjs",
-    "dev:landing": "npm run build:landing && npx wrangler pages dev dist/landing"
+    "dev:landing": "pnpm run build:landing && pnpm dlx wrangler pages dev dist/landing"
   },
   "devDependencies": {
-    "@catppuccin/vitepress": "^0.1.2",
-    "@fontsource-variable/comfortaa": "^5.3.0",
-    "@fontsource-variable/figtree": "^5.3.0",
-    "@fontsource-variable/outfit": "^5.3.0",
-    "@fontsource/fira-code": "^5.3.0",
-    "@fontsource/fira-sans": "^5.3.0",
-    "@fontsource/nunito-sans": "^5.3.0",
-    "@fontsource/victor-mono": "^5.3.0",
+    "@catppuccin/vitepress": "^0.1.4",
+    "@fontsource-variable/comfortaa": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource/fira-code": "^5.3.1",
+    "@fontsource/fira-sans": "^5.3.1",
+    "@fontsource/nunito-sans": "^5.3.1",
+    "@fontsource/victor-mono": "^5.3.1",
     "vitepress": "^1.6.4",
-    "vue": "^3.5.44"
+    "vue": "^3.5.47"
   }
 }
