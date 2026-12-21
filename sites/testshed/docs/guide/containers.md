@@ -175,6 +175,39 @@ With `detach=False`, the container runs to completion and the call returns its o
 `execute` does: a non-zero exit fails the test, and `check=False` returns a `Result` instead
 *(see [Inside a Container](./inside-a-container#check-the-exit-code))*.
 
+## Run Without Internet
+
+`offline=True` starts a container on the session's internal network instead of its usual one.
+Containers there reach each other, by `ip()` or by alias, and nothing else:
+
+```python
+import pytest
+
+from kloudkit.testshed import HttpProbe, shed_config
+
+
+@pytest.fixture(scope="module")
+def registry(docker_module_sidecar):
+  return docker_module_sidecar(
+    "registry:3",
+    offline=True,
+    network_aliases=["registry.internal"],
+    probe=HttpProbe("localhost:5000/v2/", command="wget -qO-"),
+  )
+
+
+@shed_config(offline=True)
+def test_pulls_from_the_local_registry(shed, registry):
+  shed.execute("app pull registry.internal:5000/base")
+```
+
+Every sidecar fixture, `shed_factory`, `shed_deferred` and `@shed_config` take it.
+The network *(`<session>-offline`)* is created the first time a test asks for it, so suites
+that never do pay nothing.
+Ports an offline container publishes aren't reachable from the host: drive it from another
+container on the network, or with `execute`.
+`offline` can't be combined with `networks`.
+
 ## Next Steps
 
 - [Inside a Container](./inside-a-container): what you can do with the container you get.
