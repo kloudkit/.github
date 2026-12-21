@@ -49,6 +49,7 @@ It times out after 60 seconds; `request_options={"timeout": …}` changes that.
 | `container_class` | The `Container` subclass to wrap the container in.                         |
 | `volumes`         | `(source, dest)` tuples or volume objects, mounted read-only.              |
 | `networks`        | Networks to join instead of the session's network.                         |
+| `offline`         | `True` joins only the session's internal network, which has no internet; not with `networks`. |
 | `detach`          | `False` runs the container to completion and returns its output; a non-zero exit fails the test *(`shed_deferred`, `shed_factory` and sidecars)*. |
 | `check`           | With `detach=False`, `False` returns a `Result` instead of failing the test. |
 

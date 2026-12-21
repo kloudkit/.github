@@ -19,7 +19,8 @@ Each session gets its own network and labels, so parallel runs don't collide.
   test for `shed` with markers, `docker_sidecar` and `shed_deferred`; after the module or the
   session for the wider-scoped fixtures.
 - **Volume files:** the temporary files behind `InlineVolume` and `RemoteVolume`.
-- **The network:** removed at the end of the session.
+- **The networks:** the session's network, and its offline network when a test used one,
+  removed at the end of the session.
 
 At the end of the session, TestShed also removes any container still carrying the session's
 label, so a test that crashed mid-setup doesn't leave one behind.
