@@ -38,6 +38,26 @@ Without `user` or `shell`, a command runs with the `exec` defaults *(see
 `user=None` runs it as the image's own user.
 `envs`, `workdir` and `detach` go to `docker exec`.
 
+### Write to Stdin
+
+Pass `stdin=` *(text or bytes)* to write it to the command's stdin, which then closes, like
+`subprocess.run(input=...)`:
+
+```python
+import json
+
+def test_stdio_server(shed):
+  assert shed.execute("cat", stdin="a\nb") == "a\nb"
+
+  frames = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
+  reply = shed.execute(["app", "serve", "--stdio"], stdin=frames)
+
+  assert json.loads(reply.splitlines()[-1])["id"] == 1
+```
+
+A server that reads stdin to its end answers every frame, then exits.
+A detached command has no stdin, so `stdin` with `detach=True` raises `ValueError`.
+
 ### When a Command Fails
 
 A command that exits non-zero fails the test with the command's error output, without a
